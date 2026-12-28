@@ -1,0 +1,84 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function isActive() { return signedIn() && me().status == 'ACTIVE'; }
+    function inWs(ws) { return isActive() && me().workspaceId == ws; }
+    function isPrincipal() { return isActive() && me().role == 'PRINCIPAL'; }
+    function codeExists(code) { return exists(/databases/$(database)/documents/schoolCodes/$(code)); }
+    function newUser() { return request.resource.data; }
+
+    match /usernames/{username} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if signedIn() && newUser().uid == request.auth.uid;
+      allow update: if signedIn() && resource.data.uid == request.auth.uid
+                    && newUser().uid == request.auth.uid;
+      allow delete: if false;
+    }
+
+    match /schoolCodes/{code} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if signedIn() && newUser().ownerUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid
+                   || (isPrincipal() && resource.data.schoolCode == me().schoolCode));
+      allow list: if isPrincipal() && resource.data.schoolCode == me().schoolCode;
+
+      allow create: if signedIn() && request.auth.uid == uid
+        && newUser().role in ['TEACHER','PRINCIPAL','PARENT','CONTROLLER']
+        && newUser().status in ['ACTIVE','PENDING']
+        && !('passwordHash' in newUser())
+        && (
+          (newUser().schoolCode == '' && newUser().workspaceId == 'ws_' + uid && newUser().status == 'ACTIVE')
+          || (newUser().schoolCode != '' && newUser().workspaceId == 'school_' + newUser().schoolCode && (
+               (newUser().role == 'PRINCIPAL' && newUser().status == 'ACTIVE'
+                 && getAfter(/databases/$(database)/documents/schoolCodes/$(newUser().schoolCode)).data.ownerUid == uid)
+            || (newUser().role != 'PRINCIPAL' && newUser().status == 'PENDING' && codeExists(newUser().schoolCode))
+          ))
+        );
+
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['name','phoneNumber','biometricEnabled','photoUrl','hasPassword','provider']);
+
+      allow update: if signedIn() && request.auth.uid == uid && resource.data.role != 'PRINCIPAL'
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['schoolCode','workspaceId','status','isIndependent'])
+        && (
+          (newUser().schoolCode == '' && newUser().workspaceId == 'ws_' + uid && newUser().status == 'ACTIVE')
+          || (newUser().status == 'PENDING' && newUser().workspaceId == 'school_' + newUser().schoolCode
+              && codeExists(newUser().schoolCode))
+        );
+
+      allow update: if isPrincipal() && resource.data.role != 'PRINCIPAL'
+        && resource.data.schoolCode == me().schoolCode
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+    }
+
+    match /workspaces/{ws} {
+      allow read: if inWs(ws);
+      allow write: if inWs(ws) && (me().role == 'PRINCIPAL' || ws == 'ws_' + request.auth.uid);
+
+      match /classes/{id}     { allow read, write: if inWs(ws); }
+      match /students/{id}    { allow read, write: if inWs(ws); }
+      match /attendance/{id}  { allow read, write: if inWs(ws); }
+      match /dailyLogs/{id}   { allow read, write: if inWs(ws); }
+      match /examLocks/{id}   {
+        allow read: if inWs(ws);
+        allow write: if inWs(ws) && me().role in ['PRINCIPAL','CONTROLLER'];
+      }
+      match /auditLogs/{id}   {
+        allow read: if inWs(ws) && me().role == 'PRINCIPAL';
+        allow create: if inWs(ws);
+        allow update, delete: if false;
+      }
+    }
+  }
+}

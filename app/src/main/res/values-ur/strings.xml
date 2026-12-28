@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Student Attendence &amp; Reporting System</string>
+    <string name="app_display_name">طالب علم حاضری و رپورٹنگ سسٹم</string>
+    <string name="app_monogram_tagline">SARS — ٹریک • رپورٹ • رابطہ</string>
+    <string name="splash_loading">سسٹم ریکارڈز لوڈ ہو رہے ہیں…</string>
+    <string name="developer_credits">ڈیزائن اور ڈیولپ کردہ: نعیم سدھو</string>
+    <string name="institute_credits">آئی ٹی - جی ایچ ایس یزمان، بہاولپور</string>
+    <string name="app_version">ورژن 1.0.0 (بلڈ 1)</string>
+</resources>

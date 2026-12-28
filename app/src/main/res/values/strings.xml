@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Student Attendence &amp; Reporting System</string>
+    <string name="app_display_name">Student Attendance &amp; Reporting System</string>
+    <string name="app_monogram_tagline">SARS — Track. Report. Connect.</string>
+    <string name="splash_loading">Loading system records…</string>
+    <string name="developer_credits">Desinged &amp; Developed by Naeem Sidhu</string>
+    <string name="institute_credits">IT-GHS Yazman, Bahawalpur</string>
+    <string name="app_version">Version 1.0.0 (Build 1)</string>
+</resources>
